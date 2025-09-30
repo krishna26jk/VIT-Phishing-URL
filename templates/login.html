@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}" />
+</head>
+<body>
+  <div class="container">
+    <h1>Login</h1>
+    <form method="POST" action="{{ url_for('login') }}">
+      {{ form.hidden_tag() }}
+
+      <label for="email">{{ form.email.label }}</label>
+      {{ form.email(id="email-input",placeholder="Enter your email") }}
+
+      <label for="password">{{ form.password.label }}</label>
+      {{ form.password(placeholder="Enter your password") }}
+
+      <div class="remember-me">
+        {{ form.remember() }}
+        {{ form.remember.label }}
+      </div>
+
+      {{ form.submit(class_="btn-primary") }}
+
+    </form>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="messages">
+          {% for category, message in messages %}
+            <li class="{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+  </div>
+</body>
+</html>

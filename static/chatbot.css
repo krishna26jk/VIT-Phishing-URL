@@ -1,0 +1,134 @@
+/* static/chatbot.css */
+#chatbot-container {
+    /* Ensures the chatbot is fixed to the bottom-right of the viewport */
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 1000;
+}
+
+#chatbot-icon {
+    /* Styles the icon itself */
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background-color: #ffd700;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    /* Transition for a smooth hover effect */
+    transition: transform 0.2s ease-in-out;
+}
+
+#chatbot-icon:hover {
+    transform: scale(1.1); /* Adds a slight hover effect */
+}
+
+#chatbot-icon img {
+    width: 40px;
+    height: 40px;
+}
+
+#chat-window {
+    /* Positions the chat window relative to the container */
+    position: absolute;
+    bottom: 70px; /* Adjusts its position so it's above the icon */
+    right: 0;
+    
+    width: 350px;
+    height: 450px;
+    background: #1e293b;
+    border-radius: 10px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* Hides the window by default and provides a smooth transition */
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(20px);
+    transition: all 0.3s ease-in-out;
+}
+
+#chat-window.open {
+    /* Shows the window when the 'open' class is added by JavaScript */
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+#chat-header {
+    background: linear-gradient(90deg, #ff8c00, #ffd700);
+    padding: 15px;
+    color: #1a1a3d;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+#close-chat {
+    background: none;
+    border: none;
+    color: #1a1a3d;
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+#chat-messages {
+    flex-grow: 1;
+    padding: 15px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Styles for chat messages */
+.chat-message {
+    padding: 10px 15px;
+    border-radius: 15px;
+    max-width: 80%;
+    word-wrap: break-word;
+}
+
+.chat-message.user {
+    background-color: #4a5568;
+    color: #f5f5f5;
+    align-self: flex-end;
+}
+
+.chat-message.bot {
+    background-color: #2d3748;
+    color: #f5f5f5;
+    align-self: flex-start;
+}
+
+/* Styles for the input area */
+#chat-input-container {
+    padding: 10px;
+    display: flex;
+    background-color: #2b2e4a;
+    border-top: 1px solid #4a5568;
+}
+
+#chat-input {
+    flex-grow: 1;
+    padding: 10px;
+    border: none;
+    background: #4a5568;
+    color: #f5f5f5;
+    border-radius: 20px;
+    outline: none;
+}
+
+#send-button {
+    background: linear-gradient(90deg, #ff8c00, #ffd700);
+    border: none;
+    padding: 10px 15px;
+    border-radius: 20px;
+    cursor: pointer;
+    margin-left: 10px;
+}

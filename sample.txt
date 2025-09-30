@@ -1,0 +1,225 @@
+from flask import Flask, request, render_template
+import joblib
+import pandas as pd
+from urllib.parse import urlparse
+import ipaddress
+import dns.resolver
+import ssl
+import socket
+from datetime import datetime
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+import base64
+import requests
+
+app = Flask(__name__)
+
+# --- Utility Functions (Same as your existing ones) ---
+def is_domain_resolvable(domain):
+    try:
+        answers = dns.resolver.resolve(domain, 'A')
+        return True if answers else False
+    except Exception:
+        return False
+
+def is_ip_address(domain):
+    try:
+        ipaddress.ip_address(domain)
+        return True
+    except ValueError:
+        return False
+
+def get_domain_info(domain):
+    import whois
+    if not is_domain_resolvable(domain):
+        return None, None, 'none', 'none'
+    try:
+        w = whois.whois(domain)
+        creation = w.creation_date
+        if isinstance(creation, list):
+            creation = creation[0]
+        expiry = w.expiration_date
+        if isinstance(expiry, list):
+            expiry = expiry[0]
+        registrar = w.registrar if 'registrar' in w else 'none'
+        country = w.country if hasattr(w, 'country') else 'none'
+        return creation, expiry, registrar, country
+    except Exception:
+        return None, None, 'none', 'none'
+
+def get_ssl_expiry(domain):
+    if not is_domain_resolvable(domain):
+        return None
+    try:
+        context = ssl.create_default_context()
+        with socket.create_connection((domain, 443), timeout=5) as sock:
+            with context.wrap_socket(sock, server_hostname=domain) as ssock:
+                cert = ssock.getpeercert()
+                expiry = datetime.strptime(cert['notAfter'], '%b %d %H:%M:%S %Y %Z')
+                return expiry
+    except Exception:
+        return None
+
+def simulate_user_behavior(url):
+    parsed_url = urlparse(url)
+    domain = parsed_url.netloc
+    if not is_domain_resolvable(domain):
+        return None
+    try:
+        options = Options()
+        options.add_argument('--headless')
+        options.add_argument('--no-sandbox')
+        options.add_argument('--disable-dev-shm-usage')
+        driver = webdriver.Chrome(options=options)
+        driver.get(url)
+        title = driver.title
+        driver.quit()
+        return title
+    except Exception:
+        return None
+
+def extract_features(url):
+    parsed_url = urlparse(url)
+    domain = parsed_url.netloc or 'none'
+    features = {}
+    features['url_length'] = len(url)
+    suspicious_keywords = ['login', 'verify', 'secure', 'account', 'update', 'password', 'token']
+    features['keyword_pattern'] = 'none'
+    for kw in suspicious_keywords:
+        if kw in url.lower():
+            features['keyword_pattern'] = kw
+            break
+    ip_flag = is_ip_address(domain)
+    features['is_ip_address'] = 1 if ip_flag else 0
+    dns_flag = 1 if is_domain_resolvable(domain) else 0
+    features['dns_resolvable'] = dns_flag
+    
+    if dns_flag and not ip_flag:
+        creation, expiry, registrar, country = get_domain_info(domain)
+        if creation and isinstance(creation, datetime):
+            features['domain_age_years'] = max((datetime.now() - creation).days // 365, 0)
+        else:
+            features['domain_age_years'] = -1
+        features['whois_registrar'] = registrar
+        features['whois_country'] = country
+        ssl_expiry = get_ssl_expiry(domain)
+        if ssl_expiry:
+            ssl_days_valid = (ssl_expiry - datetime.now()).days
+            features['ssl_days_valid'] = ssl_days_valid
+            features['ssl_valid'] = 1 if ssl_days_valid > 0 else 0
+        else:
+            features['ssl_days_valid'] = -1
+            features['ssl_valid'] = 0
+    else:
+        features['domain_age_years'] = -1
+        features['whois_registrar'] = 'none'
+        features['whois_country'] = 'none'
+        features['ssl_days_valid'] = -1
+        features['ssl_valid'] = 0
+    
+    features['missing_whois_ssl'] = 1 if features['whois_registrar'] == 'none' and features['ssl_days_valid'] == -1 else 0
+    title = simulate_user_behavior(url) if dns_flag and not ip_flag else None
+    features['page_title_length'] = len(title) if title else 0
+    features['num_subdomains'] = domain.count('.') if domain != 'none' else 0
+    features['num_keywords'] = sum(kw in url.lower() for kw in suspicious_keywords)
+    features['domain'] = domain
+    return pd.DataFrame([features])
+
+def rule_based_filter(features_df):
+    if features_df['dns_resolvable'][0] == 0:
+        return 'phishing'
+    if features_df['is_ip_address'][0] == 1:
+        return 'phishing'
+    if features_df['missing_whois_ssl'][0] == 1:
+        return 'phishing'
+    return None
+
+# Load ML model (ensure the model file is in the same directory)
+model = joblib.load('phishing_detector_model.pkl')
+
+# --- Flask routes ---
+
+@app.route('/', methods=['GET', 'POST'])
+def index():
+    prediction = None
+    rule_decision = None
+    features_html = None
+    url = None
+
+    if request.method == 'POST':
+        url = request.form['url']
+        features_df = extract_features(url)
+        rule_decision = rule_based_filter(features_df)
+        
+        features_html = features_df.to_html(classes="table table-striped")
+        
+        if not rule_decision:
+            pred = model.predict(features_df)[0]
+            prediction = 'Phishing' if pred == 1 else 'Legitimate'
+        else:
+            prediction = rule_decision.capitalize()
+
+    return render_template('index.html', prediction=prediction, features=features_html, url=url)
+
+if __name__ == "__main__":
+    app.run(debug=True)
+
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Phishing URL Detector</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style1.css') }}" />
+</head>
+<body>
+  <a href="/" class="logo" target="_blank" aria-label="Home">
+    <!-- You can add a logo image here if needed -->
+  </a>
+  <input class="menu-icon" type="checkbox" id="menu-icon" name="menu-icon" />
+  <label for="menu-icon"></label>
+  <nav class="nav"> 		
+     <ul class="pt-5">
+    <li><a href="{{ url_for('intro') }}">Home</a></li>
+    <li><a href="{{ url_for('register') }}">Register</a></li>
+    <li><a href="{{ url_for('login') }}">Login</a></li>
+    <li><a href="{{ url_for('contact') }}">Contact</a></li>
+    </ul>
+
+  </nav>
+  
+  <div class="section-center">
+    <div class="container">
+      <h1>Phishing URL Detector</h1>
+      <form method="POST" novalidate id="urlForm">
+        <input type="text" name="url" placeholder="Enter URL to check" required value="{{ url if url }}" />
+        <button type="submit" class="btn-primary">Check URL</button>
+      </form>
+
+      {% if prediction %}
+        
+        <div class="result-section">
+
+            <h4>URL: <em>{{ url }}</em></h4>
+            <h4>
+              Prediction:
+              <span class="{% if prediction == 'Phishing' %}text-danger{% else %}text-safe{% endif %}">
+                {{ prediction }}
+              </span>
+            </h4>
+          {% endif %}
+    
+          {% if cause %}
+            <div class="cause-explanation">
+              <h5>Reason for Prediction</h5>
+              <p>{{ cause }}</p>
+            </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>

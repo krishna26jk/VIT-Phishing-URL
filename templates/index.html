@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Phishing URL Detector</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style1.css') }}" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='chatbot.css') }}" />
+</head>
+<body>
+  <a href="/" class="logo" target="_blank" aria-label="Home">
+    <!-- You can add a logo image here if needed -->
+  </a>
+  <input class="menu-icon" type="checkbox" id="menu-icon" name="menu-icon" />
+  <label for="menu-icon"></label>
+  <nav class="nav">
+    <ul class="pt-5">
+      <li><a href="{{ url_for('intro') }}">Home</a></li>
+      <li><a href="{{ url_for('login') }}">Login</a></li>
+      <li><a href="{{ url_for('logout') }}">LogOut</a></li>
+    </ul>
+  </nav>
+  <div class="section-center">
+    <div class="container">
+      <h1>Phishing URL Detector</h1>
+      <form method="POST" action="{{ url_for('index') }}" novalidate id="urlForm">
+        {{ form.hidden_tag() }}
+        {{ form.url(placeholder="Enter URL to check", required=True, value=(url if url)) }}
+        {{ form.submit(id_="btn-primary") }}
+      </form>
+      {% if prediction %}
+        <div class="result-section">
+          <h4>URL: <em>{{ url }}</em></h4>
+          <h4>
+            Prediction:
+            <span class="{% if prediction == 'Phishing' %}text-danger{% else %}text-safe{% endif %}">
+              {{ prediction }}
+            </span>
+          </h4>
+          {% if prediction %}
+  <p><strong>Prediction:</strong> {{ prediction }}</p>
+  {% if risk_score is not none %}
+    <p><strong>Risk Score:</strong> {{ risk_score }}</p>
+  {% endif %}
+  <p>{{ cause }}</p>
+{% endif %}
+
+          {% if cause %}
+            <div class="cause-explanation">
+              <h5>Reason for Prediction</h5>
+              <p>{{ cause }}</p>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Audio element for beep sound -->
+  <audio id="beepSound" preload="auto">
+    <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+L6wG0eDzuRz+PIbCEFJHHE896URAgRXa/u74xcGgpAlNzxvmkbDDOLzOzNfCkGKG/B8+KPQQ8MV7Tx7Z5PEw1Am9vh" type="audio/wav">
+  </audio>
+
+<script>
+  let beepInterval; // Variable to store the interval
+
+  // Function to play beep sound
+  function playBeep() {
+    if (window.AudioContext || window.webkitAudioContext) {
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      
+      oscillator.frequency.setValueAtTime(900, audioContext.currentTime); // Higher pitch for urgency
+      gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+      gainNode.gain.linearRampToValueAtTime(0.4, audioContext.currentTime + 0.01);
+      gainNode.gain.linearRampToValueAtTime(0, audioContext.currentTime + 0.3);
+      
+      oscillator.start(audioContext.currentTime);
+      oscillator.stop(audioContext.currentTime + 0.3);
+    }
+  }
+
+  // Function to start frequent beeping
+  function startFrequentBeeping() {
+    playBeep(); // Play first beep immediately
+    
+    // Set interval for continuous beeping every 600ms (0.6 seconds)
+    beepInterval = setInterval(() => {
+      playBeep();
+    }, 600);
+    
+    // Stop beeping after 30 seconds to avoid infinite annoying sound
+    setTimeout(() => {
+      stopBeeping();
+    }, 30000); // 30 seconds
+  }
+
+  // Function to stop beeping
+  function stopBeeping() {
+    if (beepInterval) {
+      clearInterval(beepInterval);
+      beepInterval = null;
+    }
+  }
+
+  // Alternative: More urgent beeping pattern
+  function startUrgentBeeping() {
+    let beepCount = 0;
+    const maxBeeps = 50; // Maximum 50 beeps
+    
+    function urgentBeep() {
+      if (beepCount < maxBeeps) {
+        playBeep();
+        beepCount++;
+        setTimeout(urgentBeep, 400); // 400ms gap between beeps
+      }
+    }
+    
+    urgentBeep(); // Start the urgent beeping
+  }
+
+  // Function for alarm-style beeping (fast then slow)
+  function startAlarmBeeping() {
+    let phase = 1; // Phase 1: fast beeps, Phase 2: slower beeps
+    let beepCount = 0;
+    
+    function alarmPattern() {
+      if (beepCount < 60) { // Maximum 60 beeps
+        playBeep();
+        beepCount++;
+        
+        // Phase 1: Fast beeps (300ms gap) for first 20 beeps
+        if (phase === 1 && beepCount < 20) {
+          setTimeout(alarmPattern, 300);
+        }
+        // Phase 2: Slower beeps (800ms gap) for remaining beeps
+        else if (beepCount >= 20) {
+          phase = 2;
+          setTimeout(alarmPattern, 800);
+        }
+      }
+    }
+    
+    alarmPattern();
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    {% if prediction == 'Phishing' %}
+    // Start frequent beeping when phishing is detected
+    setTimeout(() => {
+      startFrequentBeeping(); // Option 1: Continuous beeping every 600ms for 30 seconds
+      // startUrgentBeeping();    // Option 2: 50 beeps with 400ms gaps
+      // startAlarmBeeping();     // Option 3: Alarm pattern (fast then slow)
+    }, 500);
+    
+    // Optional: Add click listener to stop beeping when user clicks anywhere
+    document.addEventListener('click', stopBeeping, { once: true });
+    
+    // Optional: Add escape key to stop beeping
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        stopBeeping();
+      }
+    });
+    {% endif %}
+  });
+</script>
+<div id="chatbot-container">
+        <div id="chatbot-icon">
+            <img src="https://img.icons8.com/plasticine/100/bot--v1.png" alt="Chatbot Icon" />
+        </div>
+
+        <div id="chat-window" class="hidden">
+            <div id="chat-header">
+                <span>Phishing Detector Bot</span>
+                <button id="close-chat">&times;</button>
+            </div>
+            <div id="chat-messages">
+                </div>
+            <div id="chat-input-container">
+                <input type="text" id="chat-input" placeholder="Enter a URL or question..." />
+                <button id="send-button">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='chatbot.js') }}"></script>
+
+</body>
+</html>

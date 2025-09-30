@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Register</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='register.css') }}" />
+</head>
+<body>
+  <div class="container">
+    <h1>Register</h1>
+    <form method="POST" action="{{ url_for('register') }}">
+      {{ form.hidden_tag() }}
+
+      <label for="fullName">{{ form.fullName.label }}</label>
+      {{ form.fullName(size=32) }}
+
+      <label for="email">{{ form.email.label }}</label>
+      {{ form.email(size=32) }}
+
+      <label for="phone">{{ form.phone.label }}</label>
+      {{ form.phone(size=32) }}
+
+      <label for="password">{{ form.password.label }}</label>
+      {{ form.password() }}
+
+      <label for="confirmPassword">{{ form.confirmPassword.label }}</label>
+      {{ form.confirmPassword() }}
+
+      <div class="terms">
+        {{ form.terms() }}
+        {{ form.terms.label }}
+      </div>
+
+      {{ form.submit(class_="btn-primary") }}
+    </form>
+
+    <p class="login-option">Already have an account? <a href="{{ url_for('login') }}"><span style="color: aliceblue;">Login</span></a></p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="messages">
+          {% for category, message in messages %}
+            <li class="{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+  </div>
+</body>
+</html>
